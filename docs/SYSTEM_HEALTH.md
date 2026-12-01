@@ -54,6 +54,22 @@ The HTTP cycle retains the scheduled ticker time for start-delay diagnostics but
 uses the actual current cycle time to select valid HTTP slots. A delayed cycle
 does not replay an expired slot merely to measure its delay.
 
+HTTP last-cycle diagnostics also distinguish `expired_before_dispatch` and
+`expired_during_dispatch`. Both remain part of `failed`; the new counters do not
+change missing-data accounting or the five-second dispatch window. Measured
+`assignment_read_seconds`, `max_queue_wait_seconds` and `max_dispatch_seconds`
+describe actual wall durations. Queue wait includes waiting to hand a job to one
+of the four workers; dispatch duration covers the dispatcher call and does not
+identify a particular database or socket phase. Maxima can belong to different
+jobs and must not be added. A caller cancellation is not recategorized as expiry.
+
+When a due cycle is incomplete and the owning scheduler is still active, one
+structured info log retains the aggregate categories and timings before the
+next health snapshot replaces them. It includes the cycle time but no task,
+service or node identifiers, URLs, response bodies or raw error strings. Normal
+offline/unavailable categories remain observations, not invented target failures.
+Shutdown cancellation does not generate this new incomplete-cycle record.
+
 `retention.configuration` reports effective raw/minute/five-minute retention and
 run interval in seconds, displayed as days/hours. Missing configuration is
 unavailable. `notification_engine` observes the same service used for runtime and
