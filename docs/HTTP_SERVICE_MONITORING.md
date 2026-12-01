@@ -604,6 +604,12 @@ forward-only schema, configuration export, backup/restore, docs and UI acceptanc
 
 ## Task deadlines under write contention
 
+HTTP dispatch and result operations honor cancellation while waiting for the
+session HTTP mutex, including a second cancellation check after acquisition.
+Expired work returns without changing pending tasks or entering the Store. The
+five-second dispatch window and the existing current-session/result checks remain
+unchanged; this does not replay missed slots or classify missing data as success.
+
 Live dispatch acquires SQLite's writer before starting the task execution window.
 The task snapshot and its stored expiry use that same timestamp. The existing
 five-second schedule window still bounds the dispatch call. A canceled or

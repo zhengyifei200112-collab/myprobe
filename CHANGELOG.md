@@ -7,6 +7,13 @@ use [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### HTTP session cancellation
+
+- Let expired HTTP dispatch and result operations return while another operation
+  holds the session HTTP mutex, so canceled work does not pin dispatch workers.
+- Preserve the five-second dispatch window, pending-task ownership, current-session
+  result checks and first-result persistence rules.
+
 ### HTTP result writer contention
 
 - Keep a valid completed HTTP probe result eligible while transient SQLite writer
