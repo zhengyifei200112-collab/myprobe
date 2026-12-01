@@ -7,6 +7,13 @@ use [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### HTTP dispatch diagnostics
+
+- Distinguish expiry before HTTP dispatch from expiry during dispatch in private
+  last-cycle health diagnostics, with measured assignment-read, queue and call times.
+- Preserve one aggregate log record for incomplete due cycles so transient
+  scheduler evidence survives the next health snapshot without logging targets or identifiers.
+
 ### HTTP session cancellation
 
 - Let expired HTTP dispatch and result operations return while another operation

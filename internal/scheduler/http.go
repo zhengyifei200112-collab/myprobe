@@ -75,12 +75,26 @@ func (s *HTTPScheduler) dispatchAt(ctx context.Context, scheduledAt, now time.Ti
 		if cycleError == nil {
 			cycleError = ctx.Err()
 		}
+		// One aggregate record per incomplete due cycle preserves transient
+		// evidence after last_cycle is replaced. No task/node identifiers, target
+		// URLs, raw errors or per-assignment log stream are included.
+		if cycle.Due > cycle.Dispatched && ctx.Err() == nil {
+			s.logger.Info("HTTP dispatch cycle incomplete", "scheduled_at", scheduledAt,
+				"due", cycle.Due, "dispatched", cycle.Dispatched, "offline", cycle.Offline,
+				"unavailable", cycle.Unavailable, "busy", cycle.Busy, "rejected", cycle.Rejected,
+				"not_queued", cycle.NotQueued, "failed", cycle.Failed,
+				"expired_before_dispatch", cycle.ExpiredBeforeDispatch, "expired_during_dispatch", cycle.ExpiredDuringDispatch,
+				"assignment_read_seconds", cycle.AssignmentReadSeconds,
+				"max_queue_wait_seconds", cycle.MaxQueueWaitSeconds, "max_dispatch_seconds", cycle.MaxDispatchSeconds)
+		}
 		s.diagnosticsMu.Lock()
 		defer s.diagnosticsMu.Unlock()
 		s.lastCycle = &cycle
 		complete(cycleError)
 	}()
+	readStarted := time.Now()
 	items, err := s.store.ListHTTPAssignments(ctx)
+	cycle.AssignmentReadSeconds = time.Since(readStarted).Seconds()
 	if err != nil {
 		cycleError = err
 		if ctx.Err() == nil {
@@ -92,6 +106,7 @@ func (s *HTTPScheduler) dispatchAt(ctx context.Context, scheduledAt, now time.Ti
 	type work struct {
 		assignment store.HTTPAssignment
 		slot       time.Time
+		queuedAt   time.Time
 	}
 	jobs := make(chan work)
 	var workers sync.WaitGroup
@@ -100,15 +115,30 @@ func (s *HTTPScheduler) dispatchAt(ctx context.Context, scheduledAt, now time.Ti
 		go func() {
 			defer workers.Done()
 			for job := range jobs {
+				started := time.Now()
+				queueWait := started.Sub(job.queuedAt).Seconds()
 				// A queued job cannot outlive its dispatch window.
 				deadline := job.slot.Add(5 * time.Second)
 				jobCtx, cancel := context.WithDeadline(ctx, deadline)
 				err := jobCtx.Err()
-				if err == nil {
+				enteredDispatch := err == nil
+				if enteredDispatch {
 					err = s.dispatcher.DispatchHTTP(jobCtx, job.assignment.NodeID, job.assignment.ServiceID, job.slot)
 				}
+				dispatchSeconds := time.Since(started).Seconds()
 				cancel()
 				cycleMu.Lock()
+				cycle.MaxQueueWaitSeconds = max(cycle.MaxQueueWaitSeconds, queueWait)
+				if enteredDispatch {
+					cycle.MaxDispatchSeconds = max(cycle.MaxDispatchSeconds, dispatchSeconds)
+				}
+				if errors.Is(err, context.DeadlineExceeded) {
+					if enteredDispatch {
+						cycle.ExpiredDuringDispatch++
+					} else {
+						cycle.ExpiredBeforeDispatch++
+					}
+				}
 				switch {
 				case err == nil:
 					cycle.Dispatched++
@@ -150,7 +180,7 @@ func (s *HTTPScheduler) dispatchAt(ctx context.Context, scheduledAt, now time.Ti
 		s.last[key] = slot
 		cycle.Due++
 		select {
-		case jobs <- work{item, slot}:
+		case jobs <- work{item, slot, time.Now()}:
 		case <-ctx.Done():
 			cycle.NotQueued++
 		}
