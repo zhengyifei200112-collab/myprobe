@@ -87,11 +87,27 @@ func (s *agentSession) write(ctx context.Context, envelope protocol.Envelope) er
 }
 
 func (s *agentSession) lockWriter(ctx context.Context) error {
+	return lockSessionMutex(ctx, &s.writeMu)
+}
+
+// Wait without pinning an expired operation behind another session operation.
+// Keep normal mutex ownership and recheck cancellation after every acquisition.
+func lockSessionMutex(ctx context.Context, mutex *sync.Mutex) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if s.writeMu.TryLock() {
-		return nil
+	acquire := func() (bool, error) {
+		if !mutex.TryLock() {
+			return false, nil
+		}
+		if err := ctx.Err(); err != nil {
+			mutex.Unlock()
+			return true, err
+		}
+		return true, nil
+	}
+	if acquired, err := acquire(); acquired {
+		return err
 	}
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
@@ -100,8 +116,8 @@ func (s *agentSession) lockWriter(ctx context.Context) error {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-ticker.C:
-			if s.writeMu.TryLock() {
-				return nil
+			if acquired, err := acquire(); acquired {
+				return err
 			}
 		}
 	}

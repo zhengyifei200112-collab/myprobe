@@ -49,7 +49,9 @@ func (g *Gateway) DispatchHTTP(ctx context.Context, nodeID, serviceID string, sc
 	if !g.httpEnabled.Load() || !session.httpAllowed {
 		return ErrHTTPUnavailable
 	}
-	session.httpMu.Lock()
+	if err := lockSessionMutex(ctx, &session.httpMu); err != nil {
+		return err
+	}
 	defer session.httpMu.Unlock()
 	now := time.Now().UTC()
 	for id, expiry := range session.httpPending {
@@ -85,7 +87,9 @@ func (g *Gateway) saveHTTPResult(ctx context.Context, session *agentSession, nod
 	if g.sessions[nodeID] != session {
 		return ErrHTTPUnavailable
 	}
-	session.httpMu.Lock()
+	if err := lockSessionMutex(ctx, &session.httpMu); err != nil {
+		return err
+	}
 	defer session.httpMu.Unlock()
 	if _, ok := session.httpPending[result.TaskID]; !ok {
 		return ErrHTTPUnavailable
