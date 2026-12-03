@@ -44,7 +44,7 @@ func (s *Store) TrafficUsage(ctx context.Context, nodeID string, resetDay *int, 
 	start, end := billingPeriod(now, resetDay)
 	var storedStart, storedEnd string
 	var storedRX, storedTX int64
-	err := s.db.QueryRowContext(ctx, `SELECT period_start,period_end,cycle_rx_bytes,cycle_tx_bytes FROM traffic_state WHERE node_id=?`, nodeID).Scan(&storedStart, &storedEnd, &storedRX, &storedTX)
+	err := s.publicQueryDB().QueryRowContext(ctx, `SELECT period_start,period_end,cycle_rx_bytes,cycle_tx_bytes FROM traffic_state WHERE node_id=?`, nodeID).Scan(&storedStart, &storedEnd, &storedRX, &storedTX)
 	if err == nil {
 		parsedStart, _ := parseTime(storedStart)
 		parsedEnd, _ := parseTime(storedEnd)
@@ -338,7 +338,7 @@ func (s *Store) trafficRollups(ctx context.Context, nodeID string, start, end ti
 }
 
 func (s *Store) trafficSamples(ctx context.Context, nodeID string, start, end time.Time) ([]trafficSample, error) {
-	return queryTrafficSamples(ctx, s.db, nodeID, start, end)
+	return queryTrafficSamples(ctx, s.publicQueryDB(), nodeID, start, end)
 }
 func queryTrafficSamples(ctx context.Context, q sqlQueryer, nodeID string, start, end time.Time) ([]trafficSample, error) {
 	rows, err := q.QueryContext(ctx, `SELECT m.captured_at,m.net_rx_total,m.net_tx_total FROM metric_samples m JOIN nodes n ON n.id=m.node_id WHERE m.node_id=? AND n.hidden=0 AND m.captured_sort_ns>=? AND m.captured_sort_ns<=? ORDER BY m.captured_sort_ns,m.id`, nodeID, formatCapturedTime(start), formatCapturedTime(end))

@@ -7,6 +7,15 @@ use [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Dashboard read isolation
+
+- Keep public node snapshots, site settings, visibility checks and billing reads
+  responsive when concurrent writes occupy the primary SQLite pool.
+- Use one read-only metadata connection, separate from the two long-history
+  readers, with mapped I/O disabled and a 2 MiB SQLite page-cache target.
+- Preserve committed visibility changes, IP masking and existing billing rules;
+  the actual aged-load performance and steady-memory gates remain separate.
+
 ### HTTP dispatch diagnostics
 
 - Distinguish expiry before HTTP dispatch from expiry during dispatch in private

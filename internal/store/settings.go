@@ -68,7 +68,7 @@ func DefaultSiteSettings() SiteSettings {
 
 func (s *Store) GetSiteSettings(ctx context.Context) (SiteSettings, error) {
 	var encoded string
-	err := s.db.QueryRowContext(ctx, `SELECT value_json FROM settings WHERE key=?`, siteSettingsKey).Scan(&encoded)
+	err := s.publicQueryDB().QueryRowContext(ctx, `SELECT value_json FROM settings WHERE key=?`, siteSettingsKey).Scan(&encoded)
 	if errors.Is(err, sql.ErrNoRows) {
 		return DefaultSiteSettings(), nil
 	}

@@ -243,7 +243,7 @@ func (s *Store) ClearShareLoginAttempts(ctx context.Context, key string) error {
 
 func (s *Store) NodeIsPublic(ctx context.Context, nodeID string) (bool, error) {
 	var count int
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM nodes WHERE id=? AND hidden=0`, nodeID).Scan(&count)
+	err := s.publicQueryDB().QueryRowContext(ctx, `SELECT COUNT(*) FROM nodes WHERE id=? AND hidden=0`, nodeID).Scan(&count)
 	return count > 0, err
 }
 

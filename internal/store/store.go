@@ -33,6 +33,7 @@ var ErrNotFound = errors.New("not found")
 type Store struct {
 	db                  *sql.DB
 	historyDB           *sql.DB
+	publicDB            *sql.DB
 	path                string
 	retentionJob        diagnostics.Job
 	httpRetentionJob    diagnostics.Job
@@ -78,6 +79,11 @@ func OpenWithOptions(ctx context.Context, path string, options OpenOptions) (*St
 		db.Close()
 		return nil, fmt.Errorf("open history readers: %w", err)
 	}
+	store.publicDB, err = openPublicReadDB(path)
+	if err != nil {
+		store.Close()
+		return nil, fmt.Errorf("open public readers: %w", err)
+	}
 	return store, nil
 }
 
@@ -91,11 +97,14 @@ func sqliteDSN(path string) string {
 }
 
 func (s *Store) Close() error {
-	var historyErr error
+	var historyErr, publicErr error
+	if s.publicDB != nil && s.publicDB != s.db && s.publicDB != s.historyDB {
+		publicErr = s.publicDB.Close()
+	}
 	if s.historyDB != nil && s.historyDB != s.db {
 		historyErr = s.historyDB.Close()
 	}
-	return errors.Join(historyErr, s.db.Close())
+	return errors.Join(publicErr, historyErr, s.db.Close())
 }
 
 func (s *Store) DatabasePath() string { return s.path }
@@ -410,7 +419,7 @@ func (s *Store) nodeSnapshot(ctx context.Context, id string, now time.Time, incl
 }
 
 func (s *Store) listNodeSnapshots(ctx context.Context, now time.Time, id string, includeHidden bool) ([]PublicNode, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT n.id, n.name, n.sort_order, n.hidden, n.tags_json, n.country_code,
+	rows, err := s.publicQueryDB().QueryContext(ctx, `SELECT n.id, n.name, n.sort_order, n.hidden, n.tags_json, n.country_code,
 		n.currency, n.price_minor, n.billing_cycle, n.expires_at, n.traffic_reset_day, n.use_since_boot,
 		n.latency_mode, n.custom_html, n.custom_badges_json, n.custom_links_json, n.collection_seconds, n.report_seconds, n.created_at, n.updated_at,
 		n.last_seen_at, m.report_json
@@ -778,7 +787,7 @@ func insertLatencyResult(ctx context.Context, q interface {
 }
 
 func (s *Store) ListLatestLatency(ctx context.Context, nodeID string) ([]LatestLatency, error) {
-	rows, err := s.db.QueryContext(ctx, `WITH assigned AS (
+	rows, err := s.publicQueryDB().QueryContext(ctx, `WITH assigned AS (
 		SELECT DISTINCT t.id, t.name, t.kind, t.sort_order
 		FROM node_targets nt
 		JOIN targets t ON t.id = nt.target_id

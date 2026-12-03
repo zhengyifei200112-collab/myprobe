@@ -14,6 +14,12 @@ normal four-connection writer pool remains open for reports, health, retention,
 notifications and consistent backups. In-memory Stores retain their original
 shared-memory database and connection pool.
 
+Small dashboard metadata reads use their own
+[single read-only connection](PUBLIC_READ_CONNECTIONS.md), so they do not wait
+behind either concurrent writers or both long-history slots. That connection
+does not map database pages and does not increase the two-reader mapped-I/O
+budget described here.
+
 Queries, nanosecond bounds, independent per-statement snapshots, visibility,
 captured target kinds, weighted statistics, traffic resets and ordering are
 unchanged. New views observe committed WAL updates. A queued caller's context

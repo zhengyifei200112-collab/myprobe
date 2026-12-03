@@ -33,7 +33,7 @@ func (s *Store) SaveAgentMetadata(ctx context.Context, nodeID string, hello prot
 }
 
 func (s *Store) agentMetadata(ctx context.Context) (map[string]AgentMetadata, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT node_id,hostname,operating_system,platform,platform_version,kernel_version,architecture,agent_version,capabilities_json,updated_at FROM node_agent_metadata`)
+	rows, err := s.publicQueryDB().QueryContext(ctx, `SELECT node_id,hostname,operating_system,platform,platform_version,kernel_version,architecture,agent_version,capabilities_json,updated_at FROM node_agent_metadata`)
 	if err != nil {
 		return nil, err
 	}
