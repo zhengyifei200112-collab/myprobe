@@ -871,7 +871,8 @@ func (s *Store) metricHistoryRange(ctx context.Context, nodeID string, start, en
 	// transaction. Reading both sources with UNION ALL is therefore sufficient;
 	// a per-sample rollup NOT EXISTS scan is redundant and becomes quadratic on long-lived
 	// installations with tens of thousands of rollup buckets.
-	rows, err := s.historyQueryDB().QueryContext(ctx, metricHistoryQuery, args...)
+	query, args := metricHistoryReadQuery(start, end, bucketSeconds, args)
+	rows, err := s.historyQueryDB().QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
