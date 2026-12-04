@@ -113,6 +113,9 @@ func (s *Store) applyRetentionStatements(ctx context.Context, now time.Time, pol
 	if _, err := refreshMetricHistoryHours(ctx, tx, -1); err != nil {
 		return err
 	}
+	if _, err := refreshTrafficRetainedHours(ctx, tx, -1); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 

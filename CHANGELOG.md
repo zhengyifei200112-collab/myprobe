@@ -7,6 +7,18 @@ use [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Retained traffic history hours
+
+- Read complete retained-traffic hours from derived integer summaries, preserving
+  exact uint64 counter addition, negative-value clamping, legacy timestamps and
+  complete-bucket window rules. Dirty hours and window edges keep source reads.
+- Migration 055 backfills the summaries and atomic invalidation triggers. Default
+  retention refreshes at most 128 dirty traffic hours per batch; full retention
+  drains derived work in its transaction. Existing migrations and source rows
+  remain unchanged.
+- Preserve two history readers and their existing mapping limits. Local component
+  measurements do not establish full-load latency or steady-memory acceptance.
+
 ### History read access paths
 
 - Read raw traffic in its existing full timestamp and row identity order from

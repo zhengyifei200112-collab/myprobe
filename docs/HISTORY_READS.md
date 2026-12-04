@@ -44,3 +44,24 @@ point counts matched in that diagnostic, which included no Agents, browser or
 live retention. Its timing and storage figures are observations, not capacity
 guarantees. The original complete 20-node load gates and independent memory
 conditions still apply to the final candidate.
+
+Migration 055 derives complete retained-traffic hours from the canonical minute
+and five-minute source buckets. Four uint32 limbs represent each hour's RX/TX
+sums, preserving the previous uint64 wraparound without signed SQLite SUM
+overflow. Non-integer payloads and legacy timestamp spellings keep their previous
+source conversion and error behavior.
+
+Source inserts, deletes, updates and replacements invalidate affected traffic
+hours in the same transaction, including replacements with invalid payloads.
+Until refresh commits, pending hours use their exact source buckets. Narrower
+resolutions, partial-hour edges and legacy rows retain the original window
+semantics; every edge or pending-hour seek uses only its own time boundaries.
+Default retention refreshes at most 128 traffic hours per batch; full retention
+and recovery paths drain the queue in their existing transaction.
+
+Existing installations perform this derived backfill during startup. The cache
+is rebuildable from authoritative traffic rollups; allow startup time and disk
+space according to retained data. No API fields, Agent messages, billing records,
+reader counts or mapping limits change. Component results from a local Windows
+synthetic database are separate from complete runtime, steady-memory and physical
+reference acceptance.

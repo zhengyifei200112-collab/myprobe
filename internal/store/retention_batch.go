@@ -143,6 +143,11 @@ func (s *Store) RetainHistory(ctx context.Context, now time.Time, policy Retenti
 		return batch, err
 	}
 	batch.More = batch.More || pendingMetricHours
+	pendingTrafficHours, err := refreshTrafficRetainedHours(ctx, tx, trafficRetainedHourBatch)
+	if err != nil {
+		return batch, err
+	}
+	batch.More = batch.More || pendingTrafficHours
 	if err = tx.Commit(); err != nil {
 		// database/sql marks Tx done even when SQLite rejects COMMIT (for
 		// example, a deferred constraint). Tx.Rollback then cannot clean up

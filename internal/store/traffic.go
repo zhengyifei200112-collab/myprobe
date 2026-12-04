@@ -191,7 +191,7 @@ func (s *Store) trafficHistoryRange(ctx context.Context, nodeID string, start, e
 	} else if err != nil {
 		return nil, err
 	}
-	if err := accumulateTrafficRollups(ctx, read, args, bucketSeconds, deltas); err != nil {
+	if err := accumulateTrafficRetainedHours(ctx, read, args, start, end, bucketSeconds, deltas); err != nil {
 		return nil, err
 	}
 	if err := read.Commit(); err != nil {
