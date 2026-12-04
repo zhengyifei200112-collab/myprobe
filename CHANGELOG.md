@@ -17,6 +17,14 @@ use [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   most 128 pending metric hours per batch while retaining the existing reader
   limits and traffic accounting rules. See [history reads](docs/HISTORY_READS.md).
 
+### HTTP dispatch cancellation
+
+- Preserve request cancellation and deadlines when SQLite returns its native
+  interrupt during dispatch reads, transaction startup or insertion.
+- Recheck cancellation after acquiring the initial writer, including successful
+  acquisition, before continuing to business writes. Preserve unrelated database
+  failures and completed outcomes.
+
 ### Dashboard read isolation
 
 - Keep public node snapshots, site settings, visibility checks and billing reads
