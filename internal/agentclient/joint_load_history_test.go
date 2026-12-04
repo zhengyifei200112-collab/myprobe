@@ -25,6 +25,7 @@ type jointHistorySeed struct {
 	Anchor, SeedFinishedAt                                                          time.Time
 	SeedSeconds                                                                     float64
 	MetricRows, LatencyRows, MetricRollupRows, TrafficRollupRows, LatencyRollupRows int64
+	MetricHourRows                                                                  int64
 	LastMetricID                                                                    int64
 	DatabaseBytes                                                                   int64
 	CounterOffset                                                                   uint64
@@ -147,6 +148,21 @@ func seedJointHistory(t *testing.T, ctx context.Context, path string, database *
 		if err := database.SaveReport(ctx, id, prime); err != nil {
 			t.Fatal(err)
 		}
+	}
+	metricHours, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result.MetricHourRows, err = seedJointMetricHours(ctx, metricHours)
+	if err != nil {
+		metricHours.Rollback()
+		t.Fatal("seed derived metric hours", err)
+	}
+	if err := metricHours.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if result.MetricHourRows == 0 {
+		t.Fatal("metric hour seed is empty")
 	}
 	for _, table := range []struct {
 		name   string

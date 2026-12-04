@@ -7,6 +7,16 @@ use [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Raw metric history hours
+
+- Serve complete raw-metric hours from weighted sums and counts for history
+  buckets divisible by one hour, reducing repeated scans of individual reports.
+- Invalidate affected hours in the same transaction as source and counter-anchor
+  changes; read pending hours and exact window edges from their source rows.
+- Migration 053 backfills the derived state atomically. Retention refreshes at
+  most 128 pending metric hours per batch while retaining the existing reader
+  limits and traffic accounting rules. See [history reads](docs/HISTORY_READS.md).
+
 ### Dashboard read isolation
 
 - Keep public node snapshots, site settings, visibility checks and billing reads
