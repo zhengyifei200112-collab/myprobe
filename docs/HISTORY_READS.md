@@ -65,3 +65,13 @@ space according to retained data. No API fields, Agent messages, billing records
 reader counts or mapping limits change. Component results from a local Windows
 synthetic database are separate from complete runtime, steady-memory and physical
 reference acceptance.
+
+Migration 056 replaces the four traffic-hour invalidation triggers with exact
+primary-key membership seeks. The previous composite `NOT IN` could scan the
+dirty queue when an hour was absent; the new `NOT EXISTS` checks its non-null
+node/hour key directly. The migration only replaces trigger definitions and
+commits its receipt atomically: it does not rebuild or alter cached hours,
+pending work or authoritative traffic. A local controlled 5000-hour queue
+comparison measured 120 insertions at about 37.5 ms before and 5.5 ms after;
+this component observation does not attribute all native preparation time or
+replace full-load qualification.

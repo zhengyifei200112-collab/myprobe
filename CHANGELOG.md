@@ -18,6 +18,9 @@ use [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   remain unchanged.
 - Preserve two history readers and their existing mapping limits. Local component
   measurements do not establish full-load latency or steady-memory acceptance.
+- Migration 056 bounds every traffic-hour invalidation membership check to its
+  exact primary key, avoiding a scan when a new dirty hour is absent. It preserves
+  existing cached hours, pending work, source data and invalidation behavior.
 
 ### History read access paths
 
