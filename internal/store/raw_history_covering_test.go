@@ -11,6 +11,7 @@ import (
 )
 
 func previousRawHistoryQuery(query string) string {
+	query = strings.ReplaceAll(query, "INDEXED BY idx_metric_samples_traffic_history_cover", "INDEXED BY idx_metric_samples_node_capture_ns")
 	query = strings.ReplaceAll(query, "INDEXED BY idx_metric_samples_history_cover", "INDEXED BY idx_metric_samples_node_capture_ns")
 	return strings.ReplaceAll(query, "INDEXED BY idx_latency_samples_history_cover", "INDEXED BY idx_latency_samples_node_target_capture_ns")
 }

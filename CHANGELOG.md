@@ -7,6 +7,16 @@ use [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### History read access paths
+
+- Read raw traffic in its existing full timestamp and row identity order from
+  a dedicated counter index, avoiding an extra sort of equal-time keys.
+- Cover retained metric and traffic payloads with migration 054. Preserve
+  counter resets, timestamp compatibility, visibility, bucket boundaries and
+  all source rows; startup includes index construction on existing databases.
+- Keep full-load latency and steady-memory acceptance separate from controlled
+  index comparisons. See [history reads](docs/HISTORY_READS.md) for storage costs.
+
 ### Raw metric history hours
 
 - Serve complete raw-metric hours from weighted sums and counts for history

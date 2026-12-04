@@ -28,3 +28,19 @@ mapping bound on 64-bit Linux. Hourly aggregation preserves sums and sample
 weights; ordinary floating-point rounding can differ in the last few digits
 when several source hours contribute to one output bucket. Full-load latency,
 sampled RSS and steady-memory acceptance remain separate measurements.
+
+Migration 054 adds a dedicated raw-traffic index whose keys match the existing
+`captured_sort_ns, captured_at, id` order. Both canonical and legacy queries keep
+their predicates, explicit ordering and counter arithmetic. Retained metric and
+traffic indexes include their aggregate payloads behind the node/tier/time seek,
+avoiding separate table lookups. The existing indexes remain available to their
+other readers and retention operations.
+
+The index definitions and their migration receipt commit atomically. Existing
+installations build these indexes during startup; allow time and disk space
+according to retained data. A controlled synthetic preimage of about 6.8 GiB
+used about 482 MiB of additional index pages. All 240 paired read payloads and
+point counts matched in that diagnostic, which included no Agents, browser or
+live retention. Its timing and storage figures are observations, not capacity
+guarantees. The original complete 20-node load gates and independent memory
+conditions still apply to the final candidate.
