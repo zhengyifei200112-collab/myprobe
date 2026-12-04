@@ -40,7 +40,7 @@ func TestTrafficRetainedHoursMigrationPopulatedRollback(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, statement := range []string{`DROP TABLE traffic_history_hours_dirty`, `DROP TABLE traffic_history_hours`, `DROP INDEX idx_traffic_rollups_uncanonical_hours`, `DELETE FROM schema_migrations WHERE version='055_traffic_retained_hours.sql'`, `CREATE TRIGGER reject_traffic_hour_migration BEFORE INSERT ON schema_migrations WHEN NEW.version='055_traffic_retained_hours.sql' BEGIN SELECT RAISE(ABORT,'synthetic migration receipt failure'); END`} {
+	for _, statement := range []string{`DROP TABLE traffic_history_hours_dirty`, `DROP TABLE traffic_history_hours`, `DROP INDEX idx_traffic_rollups_uncanonical_hours`, `DELETE FROM schema_migrations WHERE version='056_traffic_hour_dirty_seeks.sql'`, `DELETE FROM schema_migrations WHERE version='055_traffic_retained_hours.sql'`, `CREATE TRIGGER reject_traffic_hour_migration BEFORE INSERT ON schema_migrations WHEN NEW.version='055_traffic_retained_hours.sql' BEGIN SELECT RAISE(ABORT,'synthetic migration receipt failure'); END`} {
 		if _, err := s.db.Exec(statement); err != nil {
 			t.Fatal(err)
 		}
