@@ -24,7 +24,8 @@ func (s *Store) CreateHTTPTask(ctx context.Context, serviceID, nodeID string, sc
 
 // CreateHTTPDispatchTask starts the live task window after acquiring SQLite's
 // writer. Database contention must not consume the Agent's execution timeout.
-func (s *Store) CreateHTTPDispatchTask(ctx context.Context, serviceID, nodeID string, scheduledAt time.Time) (httpcheck.Task, error) {
+func (s *Store) CreateHTTPDispatchTask(ctx context.Context, serviceID, nodeID string, scheduledAt time.Time) (task httpcheck.Task, resultErr error) {
+	defer func() { resultErr = httpDispatchContextError(ctx, resultErr) }()
 	v, err := s.HTTPService(ctx, serviceID)
 	if err != nil {
 		return httpcheck.Task{}, err
@@ -40,7 +41,7 @@ func (s *Store) CreateHTTPDispatchTask(ctx context.Context, serviceID, nodeID st
 	}); err != nil {
 		return httpcheck.Task{}, err
 	}
-	task, err := insertHTTPTask(ctx, tx, v, nodeID, scheduledAt, time.Now().UTC())
+	task, err = insertHTTPTask(ctx, tx, v, nodeID, scheduledAt, time.Now().UTC())
 	if err != nil {
 		return httpcheck.Task{}, err
 	}
@@ -48,6 +49,20 @@ func (s *Store) CreateHTTPDispatchTask(ctx context.Context, serviceID, nodeID st
 		return httpcheck.Task{}, err
 	}
 	return task, nil
+}
+
+// SQLite can return its native INTERRUPT from a cancelled BEGIN or statement
+// before the driver translates it to the request context. Normalize only that
+// combination; keep active-context interruptions and other SQL failures intact.
+func httpDispatchContextError(ctx context.Context, err error) error {
+	if err == nil || ctx.Err() == nil {
+		return err
+	}
+	var coded interface{ Code() int }
+	if errors.As(err, &coded) && coded.Code() == 9 {
+		return ctx.Err()
+	}
+	return err
 }
 
 // The conditional insert rechecks the snapshot revision and assignment after

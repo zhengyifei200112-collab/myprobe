@@ -18,11 +18,11 @@ func reserveWriter(ctx context.Context, acquire func() error) error {
 			return err
 		}
 		err := acquire()
-		if err == nil {
-			return nil
-		}
 		if contextErr := ctx.Err(); contextErr != nil {
 			return contextErr
+		}
+		if err == nil {
+			return nil
 		}
 		var coded interface{ Code() int }
 		// Exact primary BUSY only. BUSY_SNAPSHOT requires a new transaction and

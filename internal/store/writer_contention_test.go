@@ -45,6 +45,16 @@ func TestWriterReservationBounds(t *testing.T) {
 	}
 }
 
+func TestWriterReservationCancellationPrecedesSuccessfulAcquire(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	calls := 0
+	err := reserveWriter(ctx, func() error { calls++; cancel(); return nil })
+	if !errors.Is(err, context.Canceled) || calls != 1 {
+		t.Fatalf("cancelled acquisition calls=%d error=%v", calls, err)
+	}
+}
+
 func TestReportSurvivesWriterBusyTimeout(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
