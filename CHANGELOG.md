@@ -7,6 +7,17 @@ use [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Network result admission under storage contention
+
+- Capture network-result receipt on the authenticated Server socket before
+  queued database work. A preceding slow commit no longer expires a result
+  already received within its task lease; genuinely late arrivals stay rejected.
+- Keep FIFO processing, durable-commit ACKs and connection-epoch checks. Bound
+  each connection to 64 queued envelopes and close on overflow or disconnect,
+  canceling pending work so unacknowledged results can be replayed.
+- This fixes a locally reproduced admission failure; it does not establish
+  full 20-node capacity or steady-state memory acceptance.
+
 ### Retained traffic history hours
 
 - Read complete retained-traffic hours from derived integer summaries, preserving

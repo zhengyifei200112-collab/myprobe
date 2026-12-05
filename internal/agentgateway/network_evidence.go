@@ -13,8 +13,12 @@ func (g *Gateway) EnableNetworkProbes(enabled bool) { g.networkEnabled.Store(ena
 func (g *Gateway) NetworkProbesEnabled() bool       { return g.networkEnabled.Load() }
 
 func (g *Gateway) saveNetworkProbeResult(ctx context.Context, session *agentSession, node string, result check.Result) (bool, error) {
+	return g.saveNetworkProbeResultAt(ctx, session, node, result, time.Now().UTC())
+}
+
+func (g *Gateway) saveNetworkProbeResultAt(ctx context.Context, session *agentSession, node string, result check.Result, receivedAt time.Time) (bool, error) {
 	if !session.networkAllowed || !g.isCurrentSession(node, session) {
 		return false, ErrNetworkUnavailable
 	}
-	return g.store.AcceptNetworkProbeResult(ctx, node, session.epoch, result, time.Now().UTC())
+	return g.store.AcceptNetworkProbeResult(ctx, node, session.epoch, result, receivedAt)
 }

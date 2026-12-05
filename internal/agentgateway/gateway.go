@@ -285,16 +285,32 @@ func (g *Gateway) webSocketVersion(w http.ResponseWriter, r *http.Request, versi
 	defer stopSession()
 	go g.refreshSamplingConfiguration(sessionCtx, node.ID, session)
 	defer g.unregister(node.ID, session)
+	frames := make(chan socketIngress, socketIngressCapacity)
+	readerDone := make(chan struct{})
+	go func() {
+		defer close(readerDone)
+		readSocketIngress(sessionCtx, connection, stopSession, frames)
+	}()
+	defer func() {
+		stopSession()
+		_ = connection.CloseNow()
+		<-readerDone
+	}()
+	ctx = sessionCtx
 
 	for {
-		readCtx, readCancel := context.WithTimeout(ctx, 75*time.Second)
-		var envelope protocol.Envelope
-		err := wsjson.Read(readCtx, connection, &envelope)
-		readCancel()
-		if err != nil {
+		var incoming socketIngress
+		select {
+		case <-ctx.Done():
 			return
+		case frame, ok := <-frames:
+			if !ok || ctx.Err() != nil {
+				return
+			}
+			incoming = frame
 		}
-		if err := validateSocketEnvelope(envelope, version, time.Now().UTC()); err != nil {
+		envelope := incoming.envelope
+		if err := validateSocketEnvelope(envelope, version, incoming.receivedAt); err != nil {
 			g.writeProtocolError(ctx, session, "invalid_envelope", err.Error())
 			continue
 		}
@@ -366,12 +382,12 @@ func (g *Gateway) webSocketVersion(w http.ResponseWriter, r *http.Request, versi
 				return
 			}
 		case protocolv2.TypeNetworkResult:
-			result, err := networkcheck.DecodeResult(envelope.Payload, time.Now().UTC())
+			result, err := networkcheck.DecodeResult(envelope.Payload, incoming.receivedAt)
 			if err != nil || !session.networkAllowed {
 				g.writeProtocolError(ctx, session, "invalid_result", "network result was not negotiated or is invalid")
 				continue
 			}
-			inserted, err := g.saveNetworkProbeResult(ctx, session, node.ID, result)
+			inserted, err := g.saveNetworkProbeResultAt(ctx, session, node.ID, result, incoming.receivedAt)
 			if err != nil {
 				if errors.Is(err, store.ErrNetworkTaskRejected) || errors.Is(err, ErrNetworkUnavailable) {
 					g.writeProtocolError(ctx, session, "invalid_result", "network result does not match an active task")
