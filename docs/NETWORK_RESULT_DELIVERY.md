@@ -35,7 +35,31 @@ without tokens, addresses, result bodies or task identifiers. Run shutdown
 cancels the worker and clears pending memory; late executor completion cannot
 reintroduce work. There is no disk queue or recovery across an Agent process
 restart. This does not extend task deadlines or change metric sample replacement,
-report ACK handling, HTTP fallback, the wire schema or Server admission rules.
+report ACK handling, HTTP fallback, the wire schema or durable task requirements.
+
+## Server receipt before durable storage
+
+The Server reads authenticated socket envelopes into a connection-owned queue
+of at most 64 entries, retaining the existing 256 KiB frame limit. This fits the
+existing Agent's 32-result reconnect burst plus report/control frames. It captures
+its own UTC receipt immediately after decoding each complete envelope. Network
+evidence validation and the durable task receive deadline use that receipt,
+rather than the time a preceding SQLite write finally finishes. The Agent's
+envelope or completion timestamp cannot supply the Server receipt.
+
+Processing and ACKs remain FIFO, and no ACK is issued before the result commits.
+Task identity, current connection epoch, result fingerprint and active schedule
+checks remain transactional. A result first read after expiry remains rejected.
+The reader cancels the session on disconnect, read failure or queue overflow;
+overflow closes the socket without acknowledging uncommitted work. Handler exit
+cancels and joins its reader. There is no persistent Server ingress queue.
+
+The local regression holds a real SQLite writer across two short task leases:
+the preceding result waits for commit, while subsequent results received before
+expiry retain admission. The same test checks durable rows and rejects a new
+post-expiry result. Separate tests check Server receipt, FIFO order, queue bounds
+and cancellation. This reproduces a failure mechanism; it does not by itself
+identify every cause of a previous SG input failure or certify capacity/memory.
 
 ## Verification and limits
 
