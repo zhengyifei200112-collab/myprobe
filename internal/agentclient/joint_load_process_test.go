@@ -172,19 +172,28 @@ func (s *jointServer) stop(t *testing.T) bool {
 	} else {
 		_ = s.cmd.Process.Signal(syscall.SIGTERM)
 	}
+	commandOK := true
 	select {
-	case <-s.done:
+	case err := <-s.done:
+		// systemd-run (or its capture wrapper) reports completion separately
+		// from the Server unit. An empty cgroup does not make that exit valid.
+		if s.unit != "" && err != nil {
+			t.Error("owned Server command did not complete successfully")
+			commandOK = false
+		}
 	case <-time.After(20 * time.Second):
 		s.stopCommand()
 		_ = s.cmd.Process.Kill()
 		<-s.done
+		t.Error("owned Server command exceeded the stop deadline")
+		commandOK = false
 	}
 	s.stopCommand()
 	s.cmd = nil
 	if s.unit == "" {
 		t.Logf("owned Server process exited: pid=%d", s.pid)
 		s.pid = 0
-		return true
+		return commandOK
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -205,7 +214,7 @@ func (s *jointServer) stop(t *testing.T) bool {
 	}
 	t.Logf("owned Server exited: unit=%s pid=%d cgroup_checked=%t", s.unit, s.pid, s.cgroup != "")
 	s.pid, s.unit, s.cgroup = 0, "", ""
-	return true
+	return commandOK
 }
 
 func jointUnitStopped(state string) bool {
