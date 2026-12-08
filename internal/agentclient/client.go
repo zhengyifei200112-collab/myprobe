@@ -99,6 +99,14 @@ func New(config Config, source metricsSource, logger *slog.Logger) (*Client, err
 }
 
 func (c *Client) Run(ctx context.Context) error {
+	var closeSource func() error
+	if source, ok := c.collector.(interface {
+		Start(context.Context)
+		Close() error
+	}); ok {
+		source.Start(ctx)
+		closeSource = source.Close
+	}
 	var wait sync.WaitGroup
 	c.networkResults.start()
 	wait.Add(5)
@@ -116,6 +124,9 @@ func (c *Client) Run(ctx context.Context) error {
 	<-ctx.Done()
 	c.clearConnection(nil)
 	wait.Wait()
+	if closeSource != nil {
+		return closeSource()
+	}
 	return nil
 }
 

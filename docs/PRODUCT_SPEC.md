@@ -4,6 +4,11 @@ The [development-status index](DEVELOPMENT_STATUS.md) distinguishes main code,
 released artifacts, deployment and final acceptance. Historical module notes do
 not override that index or the contracts for the selected release tag.
 
+Windows disk discovery is isolated from normal sampling with one bounded native
+helper at a time and an explicit finite observation cache. Its optional report
+states do not yet change dashboard labels or aggregated history gaps. Linux uses
+the existing collection path. See [Windows disk sampling](WINDOWS_DISK_COLLECTION.zh-CN.md).
+
 ## Product principles
 
 1. Provide a calm, information-first Apple-inspired monitoring experience without

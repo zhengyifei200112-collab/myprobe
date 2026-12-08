@@ -7,6 +7,20 @@ use [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Bounded Windows disk sampling
+
+- Isolate Windows disk discovery and usage in one-at-a-time, time-limited copies
+  of the Agent executable. A slow native disk call no longer holds the main
+  collection lock or delays configuration application and other reports.
+- Keep actual local fixed-volume measurements in a cache for at most one minute;
+  pending, unavailable and incomplete observations are explicit optional report
+  metadata. No zero-capacity disk is invented when a probe fails. Linux collection
+  and the legacy wire format when metadata is absent remain unchanged.
+- Restrict discovery to classified local fixed volumes; network, removable,
+  redirected and reparse-point paths are excluded. See
+  [Windows disk sampling](docs/WINDOWS_DISK_COLLECTION.zh-CN.md) for limits and
+  the distinction between protocol state and the existing dashboard display.
+
 ### Version-bound installation entry
 
 - Stop generating floating remote Agent install commands after node creation or
