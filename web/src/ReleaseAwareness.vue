@@ -70,10 +70,7 @@ watch(() => props.nodeId, () => { void load() }, { immediate: true })
       </template>
       <p class="release-note">这里只比较软件版本；协议和功能支持以实际握手及能力诊断为准。升级前请阅读发布说明并验证备份。</p>
       <a :href="data.documentation_url" target="_blank" rel="noopener noreferrer">查看 Server / Agent 手动升级说明</a>
-      <template v-if="serverOs === 'linux' && sourceStatus === 'available' && data.upstream.latest?.installer_tag && data.server.status === 'update_available'">
-        <p class="release-note">使用 Linux 一键脚本部署的 Server，可在部署主机核对并执行以下命令（需已下载并审查 install.sh）：</p>
-        <pre><code>sudo ./install.sh update server --version {{ data.upstream.latest.tag }}</code></pre>
-      </template>
+      <p class="release-note">版本提醒不包含已核验的安装工件清单，因此不提供可执行安装或升级命令。请按对应交付包说明核对具体版本、平台和 SHA-256，再进行手动升级。</p>
       <p class="release-note">版本检查访问固定的公开 GitHub Release API，不发送本机版本或节点资料。可用 MYPROBE_RELEASE_CHECKS_AUTO=false 关闭自动检查。</p>
     </template>
   </section>

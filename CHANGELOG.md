@@ -7,6 +7,17 @@ use [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Version-bound installation entry
+
+- Stop generating floating remote Agent install commands after node creation or
+  Token rotation. Without a verified artifact/checksum manifest, the console keeps
+  automatic installation disabled and offers the one-time Token and a bundled
+  Chinese guide instead. Query parameters and connection settings cannot select a
+  download source.
+- Do not turn stable-release comparisons into executable update commands without
+  artifact evidence. This changes embedded UI resources and requires a new Server
+  artifact; prior candidate binary acceptance does not transfer automatically.
+
 ### Network result admission under storage contention
 
 - Capture network-result receipt on the authenticated Server socket before

@@ -106,26 +106,19 @@ expiry. See [node detail behavior and acceptance](docs/NODE_DETAILS.md).
 
 ## Deployment
 
-For Linux hosts with systemd, the one-click installer is the recommended path. It
-detects amd64/arm64, downloads a GitHub Release, verifies its SHA-256 checksum, writes
-protected configuration, and enables the service:
+Use the fixed attachments and instructions from the same reviewed delivery. Confirm
+the version, platform and SHA-256 values before installing; an unpublished candidate
+must not use a floating `main` installer or `latest` download.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/zhengyifei200112-collab/myprobe/main/install.sh -o install.sh
-chmod +x install.sh
-sudo ./install.sh server
-```
+After creating a node or rotating its token, the console provides the one-time Token,
+the Server connection address and a downloadable [Chinese local Agent guide](docs/AGENT_LOCAL_INSTALL.zh-CN.md).
+Automatic install actions are disabled: the current version API does not supply a
+verified, version-bound artifact manifest. A version number or stable-release
+notification alone cannot authorize an install command. No download URL is guessed.
 
-After creating a node (or rotating its token), the administration console displays
-a ready-to-copy Linux command containing a one-time Agent token. The command uses the
-Agent connection address from **Site settings** when configured, and otherwise falls
-back to the current browser origin. Run it on the monitored VPS to install and connect
-the Agent.
-Treat the command as a secret until it has been used. `sudo ./install.sh agent`
-remains available as an interactive fallback. Re-running the installer updates the
-binary without replacing existing configuration. It also supports explicit `update`,
-`status`, `uninstall`, and `--purge` operations. A published GitHub Release is
-required.
+The standalone `install.sh` remains a maintenance tool for separately confirmed
+published releases; its default selection is not an installation path for this
+candidate. This change does not add a release manifest service or change that tool.
 
 Docker Compose, verified release binaries, and source builds remain supported. See
 [`deploy/README.md`](deploy/README.md) for the complete deployment matrix.
