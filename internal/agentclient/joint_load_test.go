@@ -91,6 +91,16 @@ func TestJointRuntimeLoad(t *testing.T) {
 	root := jointFixtureRoot(t)
 	databasePath := filepath.Join(root, "joint.db")
 	binary := os.Getenv("MYPROBE_TEST_LOAD_SERVER_BINARY")
+	compressedLog, err := jointProcessLogEncoding(os.Getenv("MYPROBE_TEST_LOAD_PROCESS_LOG_ENCODING"), os.Getenv("MYPROBE_TEST_LOAD_RUNTIME_GC_TRACE") == "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if compressedLog {
+		binary, err = jointPinnedServer(binary, os.Getenv("MYPROBE_TEST_LOAD_SERVER_SHA256"))
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 	if binary == "" {
 		binary = filepath.Join(root, "joint-server")
 		if runtime.GOOS == "windows" {
@@ -313,8 +323,11 @@ func TestJointRuntimeLoad(t *testing.T) {
 	result.RuntimeGCTrace = os.Getenv("MYPROBE_TEST_LOAD_RUNTIME_GC_TRACE") == "1"
 	if result.RuntimeGCTrace {
 		result.Limitations = append(result.Limitations, "optional Go GC trace enabled for the actual Server; private logs are capped at 32 MiB per process; trace heap values are MiB-granularity diagnostics, not RSS or a stability waiver")
+		if os.Getenv("MYPROBE_TEST_LOAD_PROCESS_LOG_ENCODING") == "gzip" {
+			result.Limitations = append(result.Limitations, "opt-in gzip members share the same 32 MiB stored cap; 64 MiB decoded/4 MiB member refusal guards; v2 reader required; actual long-run fit and overhead unverified")
+		}
 	}
-	for _, path := range []string{"internal/agentclient/joint_load_runtime_trace_test.go", "internal/agentclient/joint_load_runtime_trace_validation_test.go"} {
+	for _, path := range []string{"internal/agentclient/joint_load_runtime_trace_test.go", "internal/agentclient/joint_load_runtime_trace_validation_test.go", "internal/agentclient/joint_load_compressed_log_test.go", "internal/agentclient/joint_load_compressed_log_validation_test.go", "internal/agentclient/joint_load_server_pin_test.go", "scripts/review-joint-gc-trace.cjs"} {
 		raw, err := os.ReadFile(filepath.Join("../..", path))
 		if err != nil {
 			t.Fatal("runtime trace source unavailable for provenance")

@@ -26,6 +26,8 @@ type jointProcessLog struct {
 	traceGC    bool
 	serverPID  int
 	serverUnit string
+	compressed *jointCompressedLog
+	closeErr   error
 }
 
 func (p *jointProcessLog) bindProcess(pid int, unit string) {
@@ -43,7 +45,14 @@ func openJointProcessLog(directory string) (*jointProcessLog, error) {
 		return nil, err
 	}
 	if directory == "" {
+		if os.Getenv("MYPROBE_TEST_LOAD_PROCESS_LOG_ENCODING") != "" {
+			return nil, errors.New("process log encoding requires private GC capture")
+		}
 		return nil, nil
+	}
+	compressed, err := jointProcessLogEncoding(os.Getenv("MYPROBE_TEST_LOAD_PROCESS_LOG_ENCODING"), traceGC)
+	if err != nil {
+		return nil, err
 	}
 	if err := validateJointPrivateDirectory(directory); err != nil {
 		return nil, err
@@ -56,7 +65,11 @@ func openJointProcessLog(directory string) (*jointProcessLog, error) {
 	if traceGC {
 		limit = jointRuntimeGCLogLimit
 	}
-	return &jointProcessLog{file: file, limit: limit, traceGC: traceGC}, nil
+	p := &jointProcessLog{file: file, limit: limit, traceGC: traceGC}
+	if compressed {
+		p.compressed = newJointCompressedLog(p)
+	}
+	return p, nil
 }
 
 func validateJointPrivateDirectory(directory string) error {
@@ -79,6 +92,12 @@ func validateJointPrivateDirectory(directory string) error {
 func (p *jointProcessLog) Write(data []byte) (int, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.compressed != nil {
+		p.compressed.write(data)
+		// Keep draining the owned pipe after any error. close() and the v2
+		// receipt fail closed; an error must not strand the child's output.
+		return len(data), nil
+	}
 	n := 0
 	if !p.closed && p.written < p.limit {
 		var err error
@@ -101,7 +120,14 @@ func (p *jointProcessLog) close() error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.closed {
+		if p.compressed != nil {
+			return errors.Join(p.closeErr, p.compressed.failure)
+		}
 		return nil
+	}
+	var archiveErr error
+	if p.compressed != nil {
+		archiveErr = p.compressed.finish()
 	}
 	syncErr := p.file.Sync()
 	if syncErr != nil {
@@ -112,7 +138,18 @@ func (p *jointProcessLog) close() error {
 		p.errors++
 	}
 	p.closed = true
-	return errors.Join(syncErr, closeErr, p.recordCloseout())
+	p.closeErr = errors.Join(archiveErr, syncErr, closeErr, p.recordCloseout())
+	return p.closeErr
+}
+
+func jointProcessLogEncoding(value string, traceGC bool) (bool, error) {
+	if value == "" {
+		return false, nil
+	}
+	if value != "gzip" || !traceGC {
+		return false, errors.New("process log encoding must be unset or gzip with GC tracing")
+	}
+	return true, nil
 }
 
 // Called with mu held after the child's pipe has drained and the log is closed.
@@ -121,6 +158,10 @@ func (p *jointProcessLog) recordCloseout() error {
 		LogLimitBytes: p.limit, RuntimeGCTrace: p.traceGC, LogBytes: p.written,
 		DiscardedBytes: p.discarded, LogWriteErrors: p.errors, Closed: p.closed,
 		ServerPID: p.serverPID, ServerUnit: p.serverUnit}
+	if p.compressed != nil {
+		evidence.Format = "myprobe.joint-process-closeout.v2"
+		evidence.Archive = p.compressed.receipt()
+	}
 	file, err := os.OpenFile(p.file.Name()+".closeout.json", os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return err
@@ -130,16 +171,17 @@ func (p *jointProcessLog) recordCloseout() error {
 }
 
 type jointProcessCloseout struct {
-	Format         string `json:"format"`
-	LogFile        string `json:"log_file"`
-	LogLimitBytes  int64  `json:"log_limit_bytes"`
-	RuntimeGCTrace bool   `json:"runtime_gc_trace"`
-	LogBytes       int64  `json:"captured_log_bytes"`
-	DiscardedBytes int64  `json:"discarded_log_bytes"`
-	LogWriteErrors int    `json:"log_write_errors"`
-	Closed         bool   `json:"closed"`
-	ServerPID      int    `json:"server_pid"`
-	ServerUnit     string `json:"server_unit,omitempty"`
+	Format         string                  `json:"format"`
+	LogFile        string                  `json:"log_file"`
+	LogLimitBytes  int64                   `json:"log_limit_bytes"`
+	RuntimeGCTrace bool                    `json:"runtime_gc_trace"`
+	LogBytes       int64                   `json:"captured_log_bytes"`
+	DiscardedBytes int64                   `json:"discarded_log_bytes"`
+	LogWriteErrors int                     `json:"log_write_errors"`
+	Closed         bool                    `json:"closed"`
+	ServerPID      int                     `json:"server_pid"`
+	ServerUnit     string                  `json:"server_unit,omitempty"`
+	Archive        *jointCompressedReceipt `json:"archive,omitempty"`
 }
 
 type jointStartupEvidence struct {
