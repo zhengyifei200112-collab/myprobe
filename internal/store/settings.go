@@ -28,7 +28,7 @@ type BackgroundSettings struct {
 }
 
 // SiteSettings contains public presentation settings and the address copied into
-// Agent installation commands. AgentURL is empty when the browser origin is used.
+// Agent connection information. AgentURL is empty when the browser origin is used.
 type SiteSettings struct {
 	AgentURL             string             `json:"agent_url"`
 	SiteName             string             `json:"site_name"`

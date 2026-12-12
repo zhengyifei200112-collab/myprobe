@@ -36,10 +36,13 @@ type Collector struct {
 	mu       sync.Mutex
 	config   Config
 	previous map[string]networkSnapshot
+	disks    platformDisks
 }
 
 func New(config Config) *Collector {
-	return &Collector{config: normalizedConfig(config), previous: make(map[string]networkSnapshot)}
+	c := &Collector{config: normalizedConfig(config), previous: make(map[string]networkSnapshot)}
+	c.initDisks()
+	return c
 }
 
 func (c *Collector) UpdateConfig(config Config) {
@@ -55,6 +58,7 @@ func (c *Collector) UpdateConfig(config Config) {
 	hostRoot := c.config.HostRoot
 	c.config = normalizedConfig(config)
 	c.config.HostRoot = hostRoot
+	c.updateDisks()
 	c.mu.Unlock()
 }
 
@@ -109,7 +113,7 @@ func (c *Collector) Collect(ctx context.Context) (protocol.Report, error) {
 		report.Load = protocol.LoadMetric{One: average.Load1, Five: average.Load5, Fifteen: average.Load15}
 	}
 
-	report.Disks = c.collectDisks(ctx)
+	report.Disks, report.DiskCollection = c.collectDiskMetrics(ctx)
 	report.Networks = c.collectNetworks(ctx, now)
 	if temperatures, temperatureErr := sensors.SensorsTemperatures(); temperatureErr == nil {
 		for _, sensor := range temperatures {
@@ -121,7 +125,7 @@ func (c *Collector) Collect(ctx context.Context) (protocol.Report, error) {
 	return report, report.Validate()
 }
 
-func (c *Collector) collectDisks(ctx context.Context) []protocol.DiskMetric {
+func (c *Collector) collectDisksSync(ctx context.Context) []protocol.DiskMetric {
 	mounts := append([]string(nil), c.config.Mounts...)
 	if len(mounts) == 0 {
 		if partitions, err := disk.PartitionsWithContext(ctx, false); err == nil {

@@ -143,7 +143,7 @@ func (s *Store) AdminTrafficHistoryRange(ctx context.Context, nodeID string, sta
 // Keep the old exact-instant, timestamp-spelling and row-ID counter order in
 // SQLite. Only adjacent counters and final buckets need to remain in Go memory.
 const trafficHistoryRangeQuery = `SELECT captured_at,net_rx_total,net_tx_total
-		FROM metric_samples INDEXED BY idx_metric_samples_history_cover
+		FROM metric_samples INDEXED BY idx_metric_samples_traffic_history_cover
 		WHERE node_id=:node AND ` + historyNodeScope + ` AND ` + historyRawBounds + `
 		ORDER BY captured_sort_ns,captured_at,id`
 
@@ -152,7 +152,7 @@ const trafficHistoryRangeQuery = `SELECT captured_at,net_rx_total,net_tx_total
 // Split whole seconds and the fraction before converting, avoiding SQLite's
 // fractional-second rounding. Numeric offsets are applied with integer math.
 const trafficHistoryLegacyOrderQuery = `SELECT captured_at,net_rx_total,net_tx_total
-		FROM metric_samples INDEXED BY idx_metric_samples_history_cover
+		FROM metric_samples INDEXED BY idx_metric_samples_traffic_history_cover
 		WHERE node_id=:node AND ` + historyNodeScope + ` AND ` + historyRawBounds + `
 		ORDER BY unixepoch(substr(captured_at,1,19)||'Z')-
 			CASE WHEN substr(captured_at,-1)='Z' THEN 0 ELSE
@@ -191,7 +191,7 @@ func (s *Store) trafficHistoryRange(ctx context.Context, nodeID string, start, e
 	} else if err != nil {
 		return nil, err
 	}
-	if err := accumulateTrafficRollups(ctx, read, args, bucketSeconds, deltas); err != nil {
+	if err := accumulateTrafficRetainedHours(ctx, read, args, start, end, bucketSeconds, deltas); err != nil {
 		return nil, err
 	}
 	if err := read.Commit(); err != nil {

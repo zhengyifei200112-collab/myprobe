@@ -9,6 +9,7 @@ import AuthSettingsPanel from './settings-center/AuthSettingsPanel.vue'
 import NotificationCenter from './notification-center/NotificationCenter.vue'
 import { currencyFactor, formatQuantity, parseQuantity } from './forms/units'
 import NodeBatchManager from './NodeBatchManager.vue'
+import agentInstallGuide from '../../docs/AGENT_LOCAL_INSTALL.zh-CN.md?raw'
 
 import NodeDetailApp from './NodeDetailApp.vue'
 import { adminDetailDestination } from './node-details/navigation'
@@ -117,15 +118,7 @@ const confirmPassword = ref('')
 const nodeCreateOpen = ref(false)
 const nodeConfig = ref<NodeMetadata | null>(null)
 const pendingNodeAction = ref<{ kind: 'delete' | 'rotate'; node: NodeMetadata } | null>(null)
-const installerURL = 'https://raw.githubusercontent.com/zhengyifei200112-collab/myprobe/main/install.sh'
-
-function shellQuote(value: string) {
-  return `'${value.replaceAll("'", "'\"'\"'")}'`
-}
-
-const agentInstallCommand = computed(() => token.value
-  ? `curl -fsSL ${shellQuote(installerURL)} | sudo env MYPROBE_SERVER=${shellQuote(siteSettings.agent_url || location.origin)} MYPROBE_TOKEN=${shellQuote(token.value)} bash -s -- agent`
-  : '')
+const agentConnectionAddress = computed(() => siteSettings.agent_url || location.origin)
 const activeBackground = computed(() => authenticated.value ? siteSettings.admin_background : siteSettings.login_background)
 const adminBackgroundStyle = computed(() => ({ ...backgroundVariables(activeBackground.value), '--site-has-background': activeBackground.value.url ? '1' : '0' }))
 
@@ -490,13 +483,8 @@ async function copyToken() {
   }
 }
 
-async function copyInstallCommand() {
-  try {
-    await copyToClipboard(agentInstallCommand.value)
-    notice.value = 'Agent 一键安装命令已复制。'
-  } catch {
-    error.value = '浏览器拒绝访问剪贴板，请手动选择并复制安装命令。'
-  }
+function downloadAgentInstallGuide() {
+  saveDownload(new Blob([agentInstallGuide], { type: 'text/plain;charset=utf-8' }), 'MyProbe-Agent-接入说明.zh-CN.md')
 }
 
 function saveDownload(blob: Blob, filename: string) {
@@ -803,21 +791,27 @@ onMounted(async () => {
     </div>
 
     <div v-if="token" class="admin-overlay">
-      <section class="admin-panel token-dialog">
-        <span class="eyebrow">ONE-CLICK AGENT</span>
-        <h2>{{ tokenNode }} 的 Agent 一键安装</h2>
-        <p>复制下面的命令，在目标 VPS 的 Linux 终端中运行，即可自动连接当前 MyProbe Server。</p>
+      <section class="admin-panel token-dialog" role="dialog" aria-modal="true" aria-labelledby="agent-install-title" aria-describedby="agent-install-status">
+        <span class="eyebrow">AGENT CONNECTION</span>
+        <h2 id="agent-install-title">{{ tokenNode }} 的 Agent 接入</h2>
+        <p id="agent-install-status" role="status">尚未提供与本次交付版本绑定并校验的安装工件。自动下载已停用，请使用本次交付的固定附件。</p>
         <div class="install-command-block">
-          <strong>Linux · systemd</strong>
-          <code>{{ agentInstallCommand }}</code>
+          <strong>按随包中文说明接入</strong>
+          <ol class="agent-install-steps">
+            <li>查看同一交付包中的 README.zh-CN.md 或 INSTALL.zh-CN.md。</li>
+            <li>按交付说明核对版本、平台及 SHA256SUMS，再使用对应 Agent。</li>
+            <li>在节点的受限配置文件中填写 Server 地址和下方 Token。</li>
+          </ol>
         </div>
-        <p class="security-hint">命令包含仅展示一次的 Agent Token，请只在目标 VPS 上执行并妥善保管。</p>
+        <p class="security-hint">缺少对应附件或校验资料时请先保留 Token。不要使用 main/latest 安装入口或自行拼接 Release 下载地址。</p>
+        <p class="agent-connection-address">Server 地址：<code>{{ agentConnectionAddress }}</code></p>
         <details class="token-details">
           <summary>单独查看 Agent Token</summary>
           <code>{{ token }}</code>
         </details>
         <div class="form-actions">
-          <button class="primary-button" @click="copyInstallCommand">复制一键安装命令</button>
+          <button disabled aria-describedby="agent-install-status">自动安装暂不可用</button>
+          <button @click="downloadAgentInstallGuide">保存中文接入说明</button>
           <button @click="copyToken">仅复制 Token</button>
           <button @click="token = ''">完成并关闭</button>
         </div>

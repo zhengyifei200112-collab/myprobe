@@ -19,6 +19,9 @@ import (
 var version = "dev"
 
 func main() {
+	if code, handled := collector.DiskProbeRequest(os.Args, os.Stdout); handled {
+		os.Exit(code)
+	}
 	serverURL := flag.String("server", env("MYPROBE_SERVER", ""), "MyProbe server URL")
 	token := flag.String("token", env("MYPROBE_TOKEN", ""), "agent authentication token")
 	collection := flag.Duration("collection-interval", 5*time.Second, "host metric collection interval")

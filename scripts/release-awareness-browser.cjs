@@ -36,9 +36,8 @@ const assert = require('node:assert/strict'), fs = require('node:fs/promises'), 
       assert.ok(await check.isDisabled());
       assert.match(await panel.innerText(), /v1.2.1 · 有新稳定版可用/);
       assert.match(await panel.innerText(), /已关闭，可手动检查/);
-      const health = await (await context.request.get(base + '/api/v1/admin/system/health')).json();
-      if (health.server.os === 'linux') assert.match(await panel.innerText(), /sudo \.\/install.sh update server --version v1.2.3/);
-      else assert.equal(await panel.locator('pre').count(), 0);
+      assert.equal(await panel.locator('pre').count(), 0);
+      assert.match(await panel.innerText(), /版本提醒不包含已核验的安装工件清单/);
       assert.equal(await panel.locator('a[href="https://github.com/zhengyifei200112-collab/myprobe/releases/tag/v1.2.3"]').count(), 1);
       await page.getByLabel('选择节点', { exact: true }).selectOption(process.env.QA_RELEASE_NODE);
       await panel.getByText('v1.2.0 · 有新稳定版可用', { exact: true }).waitFor();

@@ -83,6 +83,25 @@ func (r Report) Validate() error {
 			return err
 		}
 	}
+	if state := r.DiskCollection; state != nil {
+		switch state.State {
+		case "pending", "unavailable":
+			if len(r.Disks) != 0 || state.ObservedAt != nil || state.ExpiresAt != nil {
+				return errors.New("unavailable disk observations must not contain values")
+			}
+		case "cached":
+			if len(r.Disks) == 0 || state.ObservedAt == nil || state.ExpiresAt == nil || state.ObservedAt.IsZero() || !state.ExpiresAt.After(*state.ObservedAt) || state.ExpiresAt.Sub(*state.ObservedAt) > time.Minute {
+				return errors.New("invalid bounded disk cache")
+			}
+			for _, disk := range r.Disks {
+				if disk.TotalBytes == 0 {
+					return errors.New("cached disk capacity is unavailable")
+				}
+			}
+		default:
+			return errors.New("invalid disk collection state")
+		}
+	}
 	for index, network := range r.Networks {
 		if network.Interface == "" {
 			return fmt.Errorf("networks[%d].interface is required", index)

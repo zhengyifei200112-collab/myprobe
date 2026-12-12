@@ -1,6 +1,11 @@
 # MyProbe 安装与升级
 
-MyProbe 提供一键安装、Docker、Release 二进制和源码构建四种受维护的部署方式。
+当前候选使用同一次交付的固定附件或已审查源码。先核版本、平台及可信交付提供的
+SHA256SUMS；尚未发布的候选不能使用 main/latest 安装入口，也不能猜测 Release 地址。
+后台未接入经核验且与当前版本绑定的安装工件清单，因此自动安装动作停用；仅凭稳定版
+标签也不会生成安装或升级命令。Agent 可在弹窗保存[中文接入说明](AGENT_LOCAL_INSTALL.zh-CN.md)。
+
+独立 install.sh、Docker 和已发布二进制仅在所选发布及实际工件已另外确认后使用。
 生产环境建议固定版本，并始终把 Server 放在支持 WebSocket Upgrade 的 HTTPS 反向
 代理之后。
 
@@ -27,20 +32,16 @@ MyProbe 提供一键安装、Docker、Release 二进制和源码构建四种受�
 
 ## 一键安装 Server
 
-先下载脚本，审查后再以 root 权限执行：
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/zhengyifei200112-collab/myprobe/main/install.sh -o install.sh
-chmod +x install.sh
-less install.sh
-sudo ./install.sh server
-```
+本节说明独立脚本的维护范围，不是当前候选的安装入口。不要从 main 下载脚本后
+直接执行。候选请按同包 README.zh-CN.md / INSTALL.zh-CN.md 操作；缺少对应附件、
+平台或校验记录则停止。只有所选发布、实际工件及校验值已确认后，才可使用同版已审查
+脚本，并显式传入该版本；脚本未传版本时的默认 latest 不适用于本候选。
 
 脚本会：
 
 1. 检查 Linux、systemd 和必要命令。
 2. 识别 amd64 或 arm64 架构。
-3. 下载最新 Release 的 Server 二进制和 `SHA256SUMS`。
+3. 下载显式指定 Release 的 Server 二进制和 `SHA256SUMS`。
 4. 在校验通过后安装到 `/usr/local/bin/myprobe-server`。
 5. 创建权限为 `0600` 的 `/etc/myprobe/server.env`。
 6. 安装并启动加固后的 `myprobe.service`。
@@ -53,7 +54,7 @@ sudo ./install.sh server
 代理时，安装命令改为：
 
 ```bash
-sudo ./install.sh server --reverse-proxy
+sudo ./install.sh server --version "$MYPROBE_RELEASE_TAG" --reverse-proxy
 ```
 
 该模式默认监听 `127.0.0.1:25775`、启用 Secure Cookie，并信任本机反向代理。反向
@@ -61,43 +62,31 @@ sudo ./install.sh server --reverse-proxy
 
 ## 一键安装 Agent
 
-在管理后台创建节点（或轮换 Token）后，弹窗会根据仅显示一次的 Token 生成完整
-Linux 安装命令。命令会优先使用“站点设置”中的“Agent 连接地址”；该字段留空时
-才回退到当前浏览器访问来源。点击“复制一键安装命令”，然后直接在被监控 VPS 运行
-即可完成安装和连接。该命令包含 Token，使用前应按密钥妥善保管，避免粘贴到共享
-终端、聊天记录或日志中。
+在管理后台创建节点或轮换 Token 后，自动安装按钮明确禁用；没有命令生成器或参数
+回落路径。可单独复制仅显示一次的 Token，以及保存不含凭据的中文说明。
+Server 地址优先显示“站点设置”的 Agent 连接地址，留空时显示当前浏览器来源；
+这个地址只用于接入配置，不用于构造安装下载地址。
 
-如需手动输入 Server 地址和 Token，仍可运行交互式安装：
-
-```bash
-sudo ./install.sh agent
-```
-
-按提示输入 Server 的 HTTPS 地址和 Token。默认实例名是 `default`；同一主机需要
-多个实例时可使用 `--name`：
-
-```bash
-sudo ./install.sh agent --name secondary
-```
-
-配置保存在 `/etc/myprobe/agents/<实例名>.env`，权限为 `0600`。
+按[固定附件接入说明](AGENT_LOCAL_INSTALL.zh-CN.md)选择同包 Agent，并在受限配置文件
+中填写 HTTPS 地址和 Token。不能将 Token 写进远程下载命令、进程参数或共享日志。
 
 ## 固定版本与无人值守安装
 
-生产环境可固定语义化版本：
+以下独立脚本例子仅供已经确认发布和实际工件的管理员使用。MYPROBE_RELEASE_TAG
+必须来自该交付的已验证记录，不能填候选名或任意猜测的版本：
 
 ```bash
-sudo ./install.sh server --version v1.2.0
+sudo ./install.sh server --version "$MYPROBE_RELEASE_TAG"
 ```
 
 无人值守环境不要把密码或 Token 直接写进命令行参数。使用权限受限的临时密钥文件：
 
 ```bash
-sudo ./install.sh server \
+sudo ./install.sh server --version "$MYPROBE_RELEASE_TAG" \
   --admin-password-file /run/secrets/myprobe-admin-password \
   --encryption-key-file /run/secrets/myprobe-encryption-key
 
-sudo ./install.sh agent \
+sudo ./install.sh agent --version "$MYPROBE_RELEASE_TAG" \
   --server-url https://status.example.com \
   --token-file /run/secrets/myprobe-agent-token
 ```
@@ -105,8 +94,8 @@ sudo ./install.sh agent \
 ## 升级、状态与卸载
 
 ```bash
-sudo ./install.sh update server
-sudo ./install.sh update agent --name default
+sudo ./install.sh update server --version "$MYPROBE_RELEASE_TAG"
+sudo ./install.sh update agent --version "$MYPROBE_RELEASE_TAG" --name default
 ./install.sh status server
 ./install.sh status agent --name default
 ```

@@ -72,6 +72,22 @@ architecture, and collection interval.
 Carries absolute resource values and network counters plus elapsed-time-derived rates.
 Percentages are included for display convenience but never replace absolute values.
 
+Windows Agents may additionally send `disk_collection`: `state` is `pending`,
+`unavailable` or `cached`. Pending/unavailable observations have no disk values or
+cache timestamps. Cached observations contain nonzero capacities, `observed_at`
+and `expires_at` (at most one minute apart), plus optional `incomplete` when some
+local volumes could not be measured. A failed refresh does not extend expiry;
+expired values are omitted. These timestamps describe the disk observation,
+independently of the containing report's `captured_at`.
+
+The field contains status and timestamps only, with no new host, path, address or
+credential fields. Legacy Agents and non-Windows collectors omit it. JSON peers
+that ignore additive optional fields still receive ordinary disk measurements;
+this does not add an envelope type, protocol version or database migration. The
+current dashboard and aggregated disk history do not yet expose these states as
+separate labels/gaps; an empty disk list must not be interpreted as measured zero
+capacity. See [Windows collection limits](WINDOWS_DISK_COLLECTION.zh-CN.md).
+
 ### `ping_result` and `tcping_result`
 
 Return the task ID, target ID, latency, success state, error class, and completion time.
