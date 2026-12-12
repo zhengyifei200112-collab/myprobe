@@ -34,4 +34,53 @@ JSON 汇总中的 `APIRequestTrace` 绑定记录数、字节数、上限、SHA-2
 
 关闭运行后，将汇总 JSON 与逐请求文件放在同一证据目录，执行 `node scripts/check-joint-api-trace.cjs /absolute/joint-load-result.json`。核验工具对照原字节摘要、记录数、失败数和各接口的 P50/P95/最大耗时，并给出每个历史范围内各节点最慢请求的行号。核验通过表示逐请求记录与汇总相符，性能验收仍按汇总中的 SLO 和其他门槛判断。
 
-结束时核对本轮 Server、Agent、浏览器、控制进程与 cgroup 都已退出。保留摘要、日志和经过隐私检查的跟踪文件。按工作区规则检查成功夹具路径及文件归属后释放；失败原始 DB、WAL、SHM 按字节取证与归档。分别记录磁盘和可用 RAM。
+结束时核对本轮 Server、Agent、浏览器、控制进程与 cgroup 都已退出。systemd 命令或采集包装器非零退出不能因 Server 单元已停止而视为成功；停止命令超过原 20 秒等待期限同样使 Go 测试失败，原停止和退出期限不变。
+
+显式设置 `MYPROBE_TEST_LOAD_PRIVATE_FIXTURE_DIR` 时，Go 成功和失败均保留完整的自有夹具目录，包括 DB、WAL、SHM 和其他侧文件，等待 Go 退出后的独立日志、采集、数据和资源裁决。Go 成功不授权自动清理；未设置该私有目录的普通临时单测仍沿用 t.TempDir 的生命周期。独立裁决前不打开 SQLite、checkpoint 或删除侧文件。之后仅按工作区既有规则，在来源、文件归属、无占用及完整归档/恢复证据满足后单独处置，不通过添加“成功即删除”开关绕过屏障。分别记录磁盘和可用 RAM。
+# Opt-in lossless GC log storage (offline qualification only, 2026-12-09)
+
+The existing `jointServer.start` → `openJointProcessLog` → `Write`/`close`
+path supports `MYPROBE_TEST_LOAD_PROCESS_LOG_ENCODING=gzip` together with
+`MYPROBE_TEST_LOAD_RUNTIME_GC_TRACE=1`. It requires the existing private POSIX
+log directory and an explicit absolute `MYPROBE_TEST_LOAD_SERVER_BINARY` plus
+its independently fixed lowercase `MYPROBE_TEST_LOAD_SERVER_SHA256`. Missing or
+mismatched pins fail before the optional Server build or execution. The driver
+does not rebuild a release Server in this mode. Unset encoding retains v1 raw
+behavior; unknown encodings and gzip without GC tracing are refused.
+
+Each lifecycle still opens one unique `.log` and its existing startup/closeout
+receipts. A v2 log contains consecutive gzip members, each covering at most
+4 MiB of original bytes. Closeout v2 binds member offsets, lengths and both
+SHA256s, plus the whole original/stored stream digests. Every byte, including
+non-GC output and the final partial member, is retained when accepted. Different
+processes are not concatenated. PID/start-clock/executable matching against
+external lifecycle evidence remains mandatory and is not supplied by a log pin.
+
+The per-process stored log cap remains **32 MiB**; no second raw tee is created.
+The decoded refusal ceiling is 64 MiB (the existing independent stream-reader
+ceiling), at most 16 members; terminal metadata stays within its existing 8 KiB
+reader cap. Compression is synchronous in the existing bounded pipe copier;
+there is no new queue, background worker or raw history buffer. The original
+CPU/RAM/swap/disk and 10/20-second/outer deadlines remain unchanged. This does
+not prove compression overhead acceptable or that a real 24-hour stream fits.
+Incompressible data, decoded overflow, counter overflow, storage errors or
+interruption refuse success and preserve failure bytes. They do not increase a
+cap or silently fall back to raw output. The driver continues draining after
+an archive error and its existing stop/close path marks the test failed.
+
+`node scripts/review-joint-gc-trace.cjs <private-log>` accepts completed v2
+receipts and streams each member through CRC/digest/sequence checks. It retains
+the original natural/forced-GC grammar, a 64 KiB decode block, 128 KiB line
+ceiling and 10-second independent read deadline. Raw v1 remains supported with
+its original 32 MiB contract. The old frozen v1 reviewer is unchanged and rejects
+the new format. Callers importing `review()` must await it for v2 (v1 still
+returns synchronously). The CLI emits no partial projection on refusal.
+
+This is a **driver-only offline change** based on driver 6cc4f9b. It does not
+modify or re-sign the f789ba7 release binaries or repair the old missing tail.
+The frozen 24-hour controller/source/manifest and dispatch/GC postprocessors
+still require explicit current-driver/v2 compatibility and artifact binding;
+they must not be reused unchanged or treated as launch authorization. Native
+POSIX admission, real pipe execution, actual collection overhead, same-candidate
+5→20/retained20/24h, original zero-dirty closeout and independent post-1800s
+steady-memory/physical-reference gates are not qualified by synthetic replay.

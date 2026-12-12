@@ -78,8 +78,13 @@ func jointFixtureRoot(t *testing.T) string {
 	t.Cleanup(func() {
 		if t.Failed() {
 			t.Log("failed test-owned fixture retained in the selected private directory")
+		} else {
+			t.Log("test-owned fixture retained pending independent review")
 		}
-		if err := finish(t.Failed()); err != nil {
+		// The external collector/archive review happens after Go test exits.
+		// Neither success nor failure here authorizes retiring its DB/WAL/SHM.
+		// A separate verified archive/disposition step owns eventual release.
+		if err := finish(true); err != nil {
 			t.Error("private fixture cleanup refused or failed")
 		}
 	})

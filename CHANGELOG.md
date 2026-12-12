@@ -7,6 +7,52 @@ use [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Network result admission under storage contention
+
+- Capture network-result receipt on the authenticated Server socket before
+  queued database work. A preceding slow commit no longer expires a result
+  already received within its task lease; genuinely late arrivals stay rejected.
+- Keep FIFO processing, durable-commit ACKs and connection-epoch checks. Bound
+  each connection to 64 queued envelopes and close on overflow or disconnect,
+  canceling pending work so unacknowledged results can be replayed.
+- This fixes a locally reproduced admission failure; it does not establish
+  full 20-node capacity or steady-state memory acceptance.
+
+### Retained traffic history hours
+
+- Read complete retained-traffic hours from derived integer summaries, preserving
+  exact uint64 counter addition, negative-value clamping, legacy timestamps and
+  complete-bucket window rules. Dirty hours and window edges keep source reads.
+- Migration 055 backfills the summaries and atomic invalidation triggers. Default
+  retention refreshes at most 128 dirty traffic hours per batch; full retention
+  drains derived work in its transaction. Existing migrations and source rows
+  remain unchanged.
+- Preserve two history readers and their existing mapping limits. Local component
+  measurements do not establish full-load latency or steady-memory acceptance.
+- Migration 056 bounds every traffic-hour invalidation membership check to its
+  exact primary key, avoiding a scan when a new dirty hour is absent. It preserves
+  existing cached hours, pending work, source data and invalidation behavior.
+
+### History read access paths
+
+- Read raw traffic in its existing full timestamp and row identity order from
+  a dedicated counter index, avoiding an extra sort of equal-time keys.
+- Cover retained metric and traffic payloads with migration 054. Preserve
+  counter resets, timestamp compatibility, visibility, bucket boundaries and
+  all source rows; startup includes index construction on existing databases.
+- Keep full-load latency and steady-memory acceptance separate from controlled
+  index comparisons. See [history reads](docs/HISTORY_READS.md) for storage costs.
+
+### Raw metric history hours
+
+- Serve complete raw-metric hours from weighted sums and counts for history
+  buckets divisible by one hour, reducing repeated scans of individual reports.
+- Invalidate affected hours in the same transaction as source and counter-anchor
+  changes; read pending hours and exact window edges from their source rows.
+- Migration 053 backfills the derived state atomically. Retention refreshes at
+  most 128 pending metric hours per batch while retaining the existing reader
+  limits and traffic accounting rules. See [history reads](docs/HISTORY_READS.md).
+
 ### HTTP dispatch cancellation
 
 - Preserve request cancellation and deadlines when SQLite returns its native
