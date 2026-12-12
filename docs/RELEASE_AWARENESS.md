@@ -34,11 +34,11 @@ may predate the current connection. No handshake/version remains unknown. The
 page clears another node's evidence immediately when selection changes.
 
 Links open fixed official release notes and the
-[installation and upgrade guide](INSTALLATION.zh-CN.md). For Linux Server builds,
-an update command is shown only for a validated installer-compatible stable tag
-and an actual update comparison. It applies only to script installations with an
-already downloaded/reviewed `install.sh`. Agent upgrades require checking the
-actual host and instance name in the guide; the panel does not guess them.
+[installation and upgrade guide](INSTALLATION.zh-CN.md). The response contains no
+verified artifact/checksum manifest. A stable tag or update comparison therefore
+does not authorize executable install/update commands, and none are displayed.
+Use the instructions and checksums from the same confirmed delivery. Agent upgrades
+also require checking the actual host and instance name; the panel does not guess them.
 This feature never downloads binaries, modifies services or executes commands.
 Read release notes and verify a recoverable backup before upgrading.
 

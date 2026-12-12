@@ -4,6 +4,7 @@ WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
+COPY docs/AGENT_LOCAL_INSTALL.zh-CN.md /src/docs/AGENT_LOCAL_INSTALL.zh-CN.md
 RUN npm run build
 
 FROM golang:1.26-alpine AS build

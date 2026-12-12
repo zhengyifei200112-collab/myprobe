@@ -66,17 +66,27 @@ type Hello struct {
 }
 
 type Report struct {
-	CapturedAt   time.Time           `json:"captured_at"`
-	CPU          CPUMetric           `json:"cpu"`
-	Memory       MemoryMetric        `json:"memory"`
-	Swap         MemoryMetric        `json:"swap"`
-	Disks        []DiskMetric        `json:"disks"`
-	Networks     []NetworkMetric     `json:"networks"`
-	Load         LoadMetric          `json:"load"`
-	Uptime       uint64              `json:"uptime_seconds"`
-	Processes    int                 `json:"processes"`
-	Temperatures []TemperatureMetric `json:"temperatures,omitempty"`
-	PublicIP     string              `json:"public_ip,omitempty"`
+	CapturedAt     time.Time           `json:"captured_at"`
+	CPU            CPUMetric           `json:"cpu"`
+	Memory         MemoryMetric        `json:"memory"`
+	Swap           MemoryMetric        `json:"swap"`
+	Disks          []DiskMetric        `json:"disks"`
+	DiskCollection *DiskCollection     `json:"disk_collection,omitempty"`
+	Networks       []NetworkMetric     `json:"networks"`
+	Load           LoadMetric          `json:"load"`
+	Uptime         uint64              `json:"uptime_seconds"`
+	Processes      int                 `json:"processes"`
+	Temperatures   []TemperatureMetric `json:"temperatures,omitempty"`
+	PublicIP       string              `json:"public_ip,omitempty"`
+}
+
+// DiskCollection distinguishes missing disk observations from measured zeros.
+// Omitted by legacy agents and the unchanged non-Windows collector.
+type DiskCollection struct {
+	State      string     `json:"state"`
+	ObservedAt *time.Time `json:"observed_at,omitempty"`
+	ExpiresAt  *time.Time `json:"expires_at,omitempty"`
+	Incomplete bool       `json:"incomplete,omitempty"`
 }
 
 type CPUMetric struct {
