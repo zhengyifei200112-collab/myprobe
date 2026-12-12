@@ -7,6 +7,11 @@ use [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Container frontend build
+
+- Include the fixed Agent install guide in the frontend build stage so its
+  source import is available when building container images.
+
 ### Bounded Windows disk sampling
 
 - Isolate Windows disk discovery and usage in one-at-a-time, time-limited copies
